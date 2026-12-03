@@ -766,6 +766,24 @@ class UnitTests(unittest.TestCase):
 
         self.assertEqual(from_email.get(), p.from_email)
 
+    def test_personalization_add_email_from_serializes_like_set_from(self):
+        self.maxDiff = None
+
+        added = Personalization()
+        added.add_email(From('test+from@example.com', 'Example From'))
+        added.add_to(To('test+to@example.com'))
+
+        set_ = Personalization()
+        set_.set_from(From('test+from@example.com', 'Example From'))
+        set_.add_to(To('test+to@example.com'))
+
+        self.assertEqual(
+            {'email': 'test+from@example.com', 'name': 'Example From'},
+            added.get()['from'])
+        self.assertEqual(set_.get(), added.get())
+        # The whole request body has to be JSON-serializable to be sent.
+        json.dumps(added.get())
+
     def test_personalization_filters_out_duplicate_cc_emails(self):
         self.maxDiff = None
 
