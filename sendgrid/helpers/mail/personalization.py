@@ -28,7 +28,7 @@ class Personalization(object):
             self.add_bcc(email)
             return
         if email_type.__name__ == 'From':
-            self.from_email = email
+            self.set_from(email)
             return
         raise ValueError('Please use a To, From, Cc or Bcc object.')
     
