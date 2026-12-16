@@ -5,9 +5,6 @@ on:
     tags: [ '*' ]
   pull_request:
     branches: [ main ]
-  schedule:
-    # Run automatically at 8AM PST Monday-Friday
-    - cron: '0 15 * * 1-5'
   workflow_dispatch:
 
 env:
@@ -31,9 +28,12 @@ jobs:
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
 
       - name: Artifactory OIDC Auth
-        uses: twilio/sdk-actions/artifactory-oidc@0375437914d535a5fb178bdbfdb5d51bdde2616e # v1
+        # e22fa7d: the first sdk-actions commit whose artifactory-oidc has the `ecosystem` input.
+        # The earlier pin (0375437) only configures npm and silently ignores `ecosystem: python`.
+        uses: twilio/sdk-actions/artifactory-oidc@e22fa7d16d9cfd4f046cb00f471301f5e0a9c546
         with:
           ecosystem: python
+          provider-name: github-actions-sendgrid
 
       - name: Set up Python
         uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
@@ -53,8 +53,7 @@ jobs:
       url: https://pypi.org/project/sendgrid/${{ github.ref_name }}
     permissions:
       contents: write          # required for creating GitHub Release
-      id-token: write
-      attestations: write
+      id-token: write          # required for PyPI OIDC trusted publishing
     steps:
       - name: Checkout sendgrid-python
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
@@ -63,9 +62,12 @@ jobs:
           fetch-depth: 0
 
       - name: Artifactory OIDC Auth
-        uses: twilio/sdk-actions/artifactory-oidc@0375437914d535a5fb178bdbfdb5d51bdde2616e # v1
+        # e22fa7d: the first sdk-actions commit whose artifactory-oidc has the `ecosystem` input.
+        # The earlier pin (0375437) only configures npm and silently ignores `ecosystem: python`.
+        uses: twilio/sdk-actions/artifactory-oidc@e22fa7d16d9cfd4f046cb00f471301f5e0a9c546
         with:
           ecosystem: python
+          provider-name: github-actions-sendgrid
 
       - name: Set up Python
         uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
@@ -99,10 +101,14 @@ jobs:
           changelog-file: CHANGELOG.md
           footer: '**[PyPI](https://pypi.org/project/sendgrid/${{ github.ref_name }})**'
 
-      # PyPI trusted publishing (OIDC) - no API token. A trusted publisher must be
-      # configured on pypi.org for this repo and workflow.
+      # PyPI trusted publishing (OIDC) - no API token. A trusted publisher must be configured on
+      # pypi.org for this repo, workflow (test-and-deploy.yml) and environment (production).
+      # uv exchanges the job's OIDC token with PyPI itself: pypa/gh-action-pypi-publish isn't
+      # allowed by the sendgrid org's Actions policy (only GitHub- or enterprise-owned actions).
       - name: Publish to PyPI
-        uses: pypa/gh-action-pypi-publish@cef221092ed1bacb1cc03d23a2d87d1d172e277b # v1
+        run: |
+          pip install uv
+          uv publish --trusted-publishing always dist/*
 
 #      - name: Submit metric to Datadog
 #        uses: sendgrid/dx-automator/actions/datadog-release-metric@08b601b726671445abc798ed59881766ec8fefc6 # main
