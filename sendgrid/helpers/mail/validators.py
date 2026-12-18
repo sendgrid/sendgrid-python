@@ -24,7 +24,7 @@ class ValidateApiKey(object):
                 self.regexes.add(re.compile(regex_string))
 
         if use_default:
-            default_regex_string = r'SG\.[0-9a-zA-Z]+\.[0-9a-zA-Z]+'
+            default_regex_string = r'SG\.[0-9a-zA-Z_-]+\.[0-9a-zA-Z_-]+'
             self.regexes.add(re.compile(default_regex_string))
 
     def validate_message_dict(self, request_body):
@@ -65,5 +65,5 @@ class ValidateApiKey(object):
         """
         if isinstance(message_string, str):
             for regex in self.regexes:
-                if regex.match(message_string) is not None:
+                if regex.search(message_string) is not None:
                     raise ApiKeyIncludedException()
