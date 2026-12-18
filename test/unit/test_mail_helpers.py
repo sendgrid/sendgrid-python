@@ -1621,49 +1621,25 @@ class UnitTests(unittest.TestCase):
 
     def test_sendgrid_api_key(self):
         """Tests if including SendGrid API will throw an Exception"""
+        from sendgrid.helpers.mail import ApiKeyIncludedException
 
-        # Minimum required to send an email
-        self.max_diff = None
-        mail = Mail()
+        # A key anywhere in the content should be rejected, not only
+        # one at the very start of the string.
+        for mime_type, value in [
+            ("text/plain", "SG.2123b1B.1212lBaC"),
+            ("text/plain", "some SG.2123b1B.1212lBaC here"),
+            ("text/html",
+             "<html><body>some SG.Ba2BlJSDba.232Ln2 here</body></html>"),
+            ("text/plain", "key: SG.abc-def_123.ghi-jkl_456 end"),
+        ]:
+            with self.subTest(value=value):
+                with self.assertRaises(ApiKeyIncludedException):
+                    Content(mime_type, value)
 
-        mail.from_email = Email("test@example.com")
-
-        mail.subject = "Hello World from the SendGrid Python Library"
-
-        personalization = Personalization()
-        personalization.add_to(Email("test@example.com"))
-        mail.add_personalization(personalization)
-
-        # Try to include SendGrid API key
-        try:
-            mail.add_content(
-                Content(
-                    "text/plain",
-                    "some SG.2123b1B.1212lBaC here"))
-            mail.add_content(
-                Content(
-                    "text/html",
-                    "<html><body>some SG.Ba2BlJSDba.232Ln2 here</body></html>"))
-
-            self.assertEqual(
-                json.dumps(
-                    mail.get(),
-                    sort_keys=True),
-                '{"content": [{"type": "text/plain", "value": "some text here"}, '
-                '{"type": "text/html", '
-                '"value": "<html><body>some text here</body></html>"}], '
-                '"from": {"email": "test@example.com"}, "personalizations": '
-                '[{"to": [{"email": "test@example.com"}]}], '
-                '"subject": "Hello World from the SendGrid Python Library"}'
-            )
-
-        # Exception should be thrown
-        except Exception:
-            pass
-
-        # Exception not thrown
-        else:
-            self.fail("Should have failed as SendGrid API key included")
+        # Content without a key is still accepted.
+        content = Content("text/plain", "some text here")
+        self.assertEqual(
+            content.get(), {"type": "text/plain", "value": "some text here"})
 
     def test_unicode_values_in_substitutions_helper(self):
         from sendgrid.helpers.mail import (Mail, From, To, Subject,
