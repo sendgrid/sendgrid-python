@@ -13,7 +13,8 @@ env:
 jobs:
   test:
     name: Test - Python ${{ matrix.python-version }}
-    runs-on: ubuntu-x64
+    # Fork PRs run on GitHub's standard runners, without Artifactory or secrets (ADR 0057).
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || 'ubuntu-x64' }}
     if: github.repository_owner == 'sendgrid'
     timeout-minutes: 20
     permissions:
@@ -28,6 +29,7 @@ jobs:
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
 
       - name: Artifactory OIDC Auth
+        if: ${{ !github.event.pull_request.head.repo.fork }}
         # e22fa7d: the first sdk-actions commit whose artifactory-oidc has the `ecosystem` input.
         # The earlier pin (0375437) only configures npm and silently ignores `ecosystem: python`.
         uses: twilio/sdk-actions/artifactory-oidc@e22fa7d16d9cfd4f046cb00f471301f5e0a9c546
