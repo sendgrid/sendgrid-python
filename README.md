@@ -101,6 +101,10 @@ print(response.headers)
 
 The `Mail` constructor creates a [personalization object](https://sendgrid.com/docs/Classroom/Send/v3_Mail_Send/personalizations.html) for you. [Here](examples/helpers/mail_example.py#L28) is an example of how to add it.
 
+If you already have a single-part Python `EmailMessage`, use
+`Mail.from_EmailMessage(message)` to convert it. The helper puts To, Cc and
+Bcc recipients in one personalization and keeps custom headers separate.
+
 ### Without Mail Helper Class
 
 The following is the minimum needed code to send an email without the /mail/send Helper ([here](examples/mail/mail.py#L27) is a full example):
