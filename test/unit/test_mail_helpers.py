@@ -54,6 +54,59 @@ response_content_with_all_three_mime_contents = json.dumps({
 
 class UnitTests(unittest.TestCase):
 
+    def test_from_email_message(self):
+        message = EmailMessage()
+        message['From'] = 'Sender <sender@example.com>'
+        message['To'] = 'reader@example.com'
+        message['Subject'] = 'Reminder'
+        message.set_payload('See you tomorrow.')
+
+        self.assertEqual(Mail.from_EmailMessage(message).get(), {
+            'from': {'email': 'sender@example.com', 'name': 'Sender'},
+            'personalizations': [{'to': [{'email': 'reader@example.com'}]}],
+            'subject': 'Reminder',
+            'content': [{'type': 'text/plain', 'value': 'See you tomorrow.'}],
+        })
+
+    def test_from_email_message_recipient_headers(self):
+        message = EmailMessage()
+        message['From'] = 'sender@example.com'
+        message['to'] = '"Doe, Pat" <pat@example.com>, lee@example.com'
+        message['Cc'] = 'Kim <kim@example.com>'
+        message['Bcc'] = 'private@example.com'
+        message['Reply-To'] = 'Team <team@example.com>'
+        message['X-Reference'] = 'order-42'
+        message.set_type('text/html')
+        message.set_payload('<p>Thanks</p>')
+
+        payload = Mail.from_EmailMessage(message).get()
+        self.assertEqual(payload['personalizations'], [{
+            'to': [{'email': 'pat@example.com', 'name': 'Doe, Pat'},
+                   {'email': 'lee@example.com'}],
+            'cc': [{'email': 'kim@example.com', 'name': 'Kim'}],
+            'bcc': [{'email': 'private@example.com'}],
+        }])
+        self.assertEqual(payload['reply_to'], {
+            'email': 'team@example.com', 'name': 'Team'})
+        self.assertEqual(payload['headers'], {'X-Reference': 'order-42'})
+        self.assertEqual(payload['content'], [
+            {'type': 'text/html', 'value': '<p>Thanks</p>'}])
+
+    def test_from_email_message_multiple_reply_addresses(self):
+        message = EmailMessage()
+        message['From'] = 'sender@example.com'
+        message['To'] = 'reader@example.com'
+        message['Reply-To'] = 'a@example.com, b@example.com'
+        message['Content-Transfer-Encoding'] = '7bit'
+        message['Received'] = 'by mail.example.com'
+        message.set_payload('Thanks')
+
+        payload = Mail.from_EmailMessage(message).get()
+        self.assertEqual(payload['reply_to_list'], [
+            {'email': 'a@example.com'}, {'email': 'b@example.com'}])
+        self.assertNotIn('reply_to', payload)
+        self.assertNotIn('headers', payload)
+
     def test_asm(self):
         from sendgrid.helpers.mail import (GroupId, GroupsToDisplay)
         asm1 = Asm(GroupId(1), GroupsToDisplay([1, 2, 3]))

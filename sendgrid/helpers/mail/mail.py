@@ -1,4 +1,8 @@
 """Twilio SendGrid v3/mail/send response body builder"""
+from __future__ import absolute_import
+
+from email.utils import getaddresses
+
 from .bcc_email import Bcc
 from .cc_email import Cc
 from .content import Content
@@ -1016,17 +1020,33 @@ class Mail(object):
 
     @classmethod
     def from_EmailMessage(cls, message):
-        """Create a Mail object from an instance of
-        email.message.EmailMessage.
+        """Create a Mail object from a single-part email.message.EmailMessage.
+
+        Map To, Cc and Bcc to recipients on the same personalization and
+        keep custom headers separate from the fields managed by Mail Send.
 
         :type message: email.message.EmailMessage
         :rtype: Mail
         """
+        def addresses(header, address_type):
+            fields = message.get_all(header, [])
+            return [address_type(address, name or None)
+                    for name, address in getaddresses(fields)]
+
         mail = cls(
-            from_email=Email(message.get('From')),
+            from_email=From(message.get('From')),
             subject=message.get('Subject'),
-            to_emails=Email(message.get('To')),
+            to_emails=addresses('To', To),
         )
+        for recipient in addresses('Cc', Cc):
+            mail.add_cc(recipient)
+        for recipient in addresses('Bcc', Bcc):
+            mail.add_bcc(recipient)
+        replies = addresses('Reply-To', ReplyTo)
+        if len(replies) == 1:
+            mail.reply_to = replies[0]
+        elif replies:
+            mail.reply_to_list = replies
         try:
             body = message.get_content()
         except AttributeError:
@@ -1036,6 +1056,13 @@ class Mail(object):
             message.get_content_type(),
             body.strip()
         ))
+        # Mail Send reserves these headers or builds them from the body.
+        managed_headers = {
+            'from', 'to', 'cc', 'bcc', 'reply-to', 'subject', 'mime-version',
+            'content-type', 'content-transfer-encoding', 'x-sg-id', 'x-sg-eid',
+            'received', 'dkim-signature',
+        }
         for k, v in message.items():
-            mail.add_header(Header(k, v))
+            if k.lower() not in managed_headers:
+                mail.add_header(Header(k, v))
         return mail
